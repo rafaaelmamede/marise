@@ -1,5 +1,5 @@
 /* Site da Marise: pacientes, vacinas, retornos, agenda, finanças e vida pessoal.
- * Os dados ficam só neste navegador (localStorage). Cópia de segurança em Ajustes. */
+ * Os dados ficam neste navegador (localStorage) e, se ela ligar a sincronização, também em sinc.js. */
 (() => {
 'use strict';
 const CHAVE = 'marise:v1';
@@ -42,6 +42,7 @@ const D = {
   sol: '<circle cx="12" cy="12" r="4"/><path d="M12 3v1.500M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1 1M17.400 17.400l1 1M5.600 18.400l1-1M17.400 6.600l1-1"/>',
   lua: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>',
   ajuste: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  vaivem: '<path d="M4 9h14l-4-4M20 15H6l4 4"/>',
   lapis: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', nota: '<path d="M6 4h12v11l-5 5H6zM18 15h-5v5"/>', conta: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9.500 8h5M9.500 12h5"/>'
 };
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${D[n]}</svg>`;
@@ -53,10 +54,11 @@ const letras = (t) => `<span class="oculto">${esc(t)}</span><span aria-hidden="t
 
 /* ---------- dados ---------- */
 const VAZIO = { pacientes: [], consultas: [], vacinas: [], compromissos: [], tarefas: [], habitos: [], notas: [], lancs: [], fixas: [], exemplo: false };
+let perdeu = false; // os dados sumiram ou não puderam ser lidos
 let db = carregar();
 function limpar(o) { const r = structuredClone(VAZIO); for (const k in VAZIO) if (Array.isArray(VAZIO[k])) { if (Array.isArray(o?.[k])) r[k] = o[k].filter((x) => x && typeof x === 'object'); } else r[k] = !!o?.[k]; return r; }
-function carregar() { try { return limpar(JSON.parse(localStorage.getItem(CHAVE))); } catch { return structuredClone(VAZIO); } }
-function gravar() { try { localStorage.setItem(CHAVE, JSON.stringify(db)); return true; } catch { avisar('Sem espaço para salvar. Baixe uma cópia em Ajustes.'); return false; } }
+function carregar() { try { const t = localStorage.getItem(CHAVE), o = JSON.parse(t); perdeu = !o; return limpar(o); } catch { perdeu = true; return structuredClone(VAZIO); } }
+function gravar(daSinc) { try { localStorage.setItem(CHAVE, JSON.stringify(db)); perdeu = false; if (!daSinc) Sinc.mudou(); return true; } catch { avisar('Sem espaço para salvar. Baixe uma cópia em Ajustes.'); return false; } }
 function mudar(fn, msg, magia) {
   const antes = JSON.stringify(db); fn();
   if (!gravar()) { db = JSON.parse(antes); return; }
@@ -65,6 +67,7 @@ function mudar(fn, msg, magia) {
   if (magia) window.Bichos3D?.feitico();
 }
 addEventListener('storage', (e) => { if (e.key === CHAVE) { db = carregar(); if (!folha.open) desenhar(true); } });
+const semDados = () => Object.values(db).every((l) => !Array.isArray(l) || !l.length);
 const pac = (id) => db.pacientes.find((p) => p.id === id);
 const nomePac = (id) => pac(id)?.nome || 'Paciente removido';
 
@@ -138,9 +141,9 @@ function ceu() {
 const T = {
   hoje() {
     const h = new Date().getHours(), oi = h < 5 ? 'Boa noite' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-    const novo = !db.pacientes.length && !db.lancs.length && !db.tarefas.length && !db.compromissos.length;
+    const novo = semDados();
     const l = itens(hoje()), c = cartas(), tar = db.tarefas.filter((t) => !t.feita && t.data && t.data <= hoje());
-    return `<section class="palco">${ceu()}<div class="palco-in"><div class="palco-txt"><h1>${letras(`${oi}, Marise`)}</h1><p>${novo ? 'Cadastre o primeiro paciente para começar.' : resumoDia()}</p><div class="acoes">${novo ? bt('novo-paciente', 'Novo paciente', 'p') + bt('exemplos', 'Ver com exemplos', 'fio') : bt('novo-consulta', 'Novo atendimento', 'p') + bt('novo', ic('mais') + 'Anotar', 'fio')}</div></div><canvas id="palco3d" role="img" aria-label="Cachorro com chapéu de bruxo, gato de óculos e cachecol e coruja com uma carta"></canvas></div></section>
+    return `<section class="palco">${ceu()}<div class="palco-in"><div class="palco-txt"><h1>${letras(`${oi}, Marise`)}</h1><p>${novo ? 'Cadastre o primeiro paciente para começar.' : resumoDia()}</p><div class="acoes">${novo ? bt('novo-paciente', 'Novo paciente', 'p') + (Sinc.ativo() ? '' : bt('exemplos', 'Ver com exemplos', 'fio')) : bt('novo-consulta', 'Novo atendimento', 'p') + bt('novo', ic('mais') + 'Anotar', 'fio')}</div></div><canvas id="palco3d" role="img" aria-label="Cachorro com chapéu de bruxo, gato de óculos e cachecol e coruja com uma carta"></canvas></div></section>
     ${novo ? '' : `<div class="pagina"><div class="duas"><section><div class="bloco-t"><h2>${letras('Seu dia')}</h2><a class="link" href="#agenda">Agenda</a></div>${l.length || tar.length ? `<ul class="linhas">${l.map((i) => linhaItem(i, hoje())).join('')}</ul>${tar.length ? `<ul class="linhas tarefas">${tar.map(linhaTarefa).join('')}</ul>` : ''}` : vazio('Dia livre.')}</section>
     <section><div class="bloco-t"><h2>${letras('Correio-coruja')}</h2>${c.length > 4 ? `<a class="link" href="#pacientes/vacinas">Ver tudo</a>` : ''}</div>${c.length ? `<ul class="cartas">${c.slice(0, 4).map(cartaHtml).join('')}</ul>` : vazio('Nenhuma vacina ou retorno para avisar.')}</section></div></div>`}`;
   },
@@ -254,6 +257,7 @@ function campo(c, v) {
   if (c.t === 'cheque') return `<label class="cheque"><input type="checkbox" name="${c.n}" ${val ? 'checked' : ''}>${c.l}</label>`;
   if (c.t === 'especie') return `<fieldset class="campo" style="border:0;padding:0;margin:0"><legend class="oculto">Espécie</legend><div class="especies">${ESPECIES.map(([k, t]) => { const f = foto(k, window.Bichos3D?.PADRAO[k]); return `<label><input type="radio" name="especie" value="${k}" ${val === k ? 'checked' : ''}>${f ? `<img src="${f}" alt="">` : ''}${t}</label>`; }).join('')}</div></fieldset>`;
   if (c.t === 'cor') return `<fieldset class="campo" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:.94rem;margin-bottom:8px">Cor</legend><div class="cores">${CORES.map((k, i) => `<label style="--c:${k}"><input type="radio" name="cor" value="${k}" ${val === k ? 'checked' : ''} aria-label="Cor ${i + 1}"></label>`).join('')}</div></fieldset>`;
+  if (c.t === 'texto') return `<p>${c.l}</p>`;
   let i;
   if (c.t === 'select') i = `<select id="${id}" name="${c.n}" ${req}>${c.op.map((o) => { const [k, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(k)}" ${String(val) === String(k) ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`;
   else if (c.t === 'area') i = `<textarea id="${id}" name="${c.n}" ${req} maxlength="4000">${esc(val)}</textarea>`;
@@ -264,7 +268,7 @@ function abrir(html) { folha.innerHTML = html; if (!folha.open) folha.showModal(
 const tituloJ = (t) => `<div class="form-t"><h2>${letras(t)}</h2><button type="button" class="redondo" data-ac="fechar" aria-label="Fechar">${ic('fecha')}</button></div>`;
 function form({ t, campos, op, v = {}, ok = 'Salvar', salvar, apagar }) {
   abrir(`<form class="form" method="dialog">${tituloJ(t)}${campos.map((c) => campo(c, v)).join('')}${op ? `<details class="op"><summary>Mais opções</summary><div>${op.map((c) => campo(c, v)).join('')}</div></details>` : ''}<div class="form-f">${apagar ? '<button type="button" class="bt perigo" data-apagar>Apagar</button>' : ''}<button class="bt p">${ok}</button></div></form>`);
-  const f = $('form', folha), tds = [...campos, ...(op || [])].flatMap((c) => (c.t === 'par' ? c.c : [c]));
+  const f = $('form', folha), tds = [...campos, ...(op || [])].flatMap((c) => (c.t === 'par' ? c.c : [c])).filter((c) => c.n);
   const primeiro = $('input:not([type=radio],[type=checkbox]),select,textarea', f); if (primeiro && matchMedia('(pointer:fine)').matches) primeiro.focus();
   f.addEventListener('submit', (e) => {
     e.preventDefault(); const r = {};
@@ -367,16 +371,25 @@ const A = {
   area(b) { est.area = b.dataset.v; desenhar(true); },
   exemplos() { mudar(() => { db = exemplos(); }); avisar('Dados fictícios. Apague em Ajustes.'); },
   ajustes() {
-    abrir(`<div class="form">${tituloJ('Ajustes')}<p>Os dados ficam só neste navegador. Baixe uma cópia de vez em quando.</p><div class="menu-novo"><button type="button" data-ac="baixar">${ic('nota')}Baixar cópia</button><button type="button" data-ac="restaurar">${ic('ajuste')}Restaurar cópia</button><button type="button" data-ac="zerar">${ic('fecha')}${db.exemplo ? 'Apagar exemplos e começar' : 'Apagar todos os dados'}</button></div><input type="file" id="arq" accept="application/json,.json" hidden></div>`);
+    abrir(`<div class="form">${tituloJ('Ajustes')}<p>${Sinc.ativo() ? esc(Sinc.situacao()) : 'Os dados ficam só neste navegador. Baixe uma cópia de vez em quando.'}</p><div class="menu-novo">${Sinc.ligavel() ? `<button type="button" data-ac="sinc">${ic('vaivem')}Sincronizar aparelhos</button>` : ''}<button type="button" data-ac="baixar">${ic('nota')}Baixar cópia</button><button type="button" data-ac="restaurar">${ic('ajuste')}Restaurar cópia</button><button type="button" data-ac="zerar">${ic('fecha')}${db.exemplo ? 'Apagar exemplos e começar' : 'Apagar todos os dados'}</button></div><input type="file" id="arq" accept="application/json,.json" hidden></div>`);
     $('#arq').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.pacientes)) throw 0; folha.close(); mudar(() => { db = limpar(o); }, 'Cópia restaurada'); } catch { avisar('Este arquivo não é uma cópia do site.'); } });
   },
+  sinc() {
+    const on = Sinc.ativo();
+    abrir(`<div class="form">${tituloJ('Sincronizar aparelhos')}${on ? `<p class="sub">${esc(Sinc.situacao())}</p><p>Copie o link e abra no outro aparelho, ou digite lá, em Ajustes, este código:</p><p class="codigo">${Sinc.codigo()}</p><p class="sub">Guarde o código. Quem tiver ele vê todos os dados.</p><div class="form-f">${bt('sinc-sair', 'Desligar aqui', 'perigo')}${bt('sinc-link', 'Copiar link', 'p')}</div>`
+      : `<p>Celular e computador com os mesmos dados. Eles são criptografados antes de sair do aparelho.</p><p id="passo" class="atraso" role="status"></p><div class="form-f" style="flex-wrap:wrap">${bt('sinc-codigo', 'Já tenho um código')}${db.exemplo ? '' : bt('sinc-ligar', 'Ligar neste aparelho', 'p')}</div>`}</div>`);
+  },
+  async 'sinc-ligar'(b) { b.disabled = true; try { await Sinc.criar(); if (b.isConnected && folha.open) A.sinc(); } catch { b.disabled = false; if (b.isConnected) $('#passo').textContent = 'Não consegui ligar agora. Confira a internet e tente de novo.'; } },
+  async 'sinc-link'() { const l = `${location.origin}${location.pathname}#sincronizar/${Sinc.codigo()}`; try { await navigator.clipboard.writeText(l); folha.close(); avisar('Link copiado'); } catch { $('.codigo').textContent = l; } },
+  'sinc-sair'() { Sinc.sair(); folha.close(); avisar('Sincronização desligada. Os dados continuam aqui.'); },
+  'sinc-codigo': () => entrarSinc(),
   baixar() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' })); a.download = `marise-${hoje()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
   restaurar: () => $('#arq').click(),
   zerar() {
     if (db.exemplo) { folha.close(); location.hash = '#hoje'; mudar(() => { db = structuredClone(VAZIO); }, 'Exemplos apagados'); return; }
-    abrir(`<div class="form">${tituloJ('Apagar tudo?')}<p>Pacientes, agenda, finanças e anotações saem deste navegador. Sem uma cópia baixada, não dá para recuperar.</p><div class="form-f">${bt('baixar', 'Baixar cópia')}${bt('zerar-ja', 'Apagar tudo', 'p')}</div></div>`);
+    abrir(`<div class="form">${tituloJ('Apagar tudo?')}<p>Pacientes, agenda, finanças e anotações saem deste navegador. ${Sinc.ativo() ? 'A sincronização é desligada aqui, e os outros aparelhos continuam com os dados.' : 'Sem uma cópia baixada, não dá para recuperar.'}</p><div class="form-f">${bt('baixar', 'Baixar cópia')}${bt('zerar-ja', 'Apagar tudo', 'p')}</div></div>`);
   },
-  'zerar-ja'() { folha.close(); location.hash = '#hoje'; mudar(() => { db = structuredClone(VAZIO); }, 'Dados apagados'); }
+  'zerar-ja'() { Sinc.sair(); folha.close(); location.hash = '#hoje'; mudar(() => { db = structuredClone(VAZIO); }, 'Dados apagados'); }
 };
 document.addEventListener('click', (e) => {
   if (e.target === folha) { const r = folha.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) folha.close(); return; }
@@ -384,6 +397,16 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('submit', (e) => { const f = e.target.closest('[data-rapida]'); if (!f) return; e.preventDefault(); const t = f.t.value.trim(); if (!t) return; mudar(() => db.tarefas.push({ id: uid(), titulo: t, data: '', feita: '' })); $('#rt')?.focus(); });
 document.addEventListener('input', (e) => { if (e.target.id === 'busca') { est.busca = e.target.value; $('#lista').innerHTML = listaPac(rota()[1]); } });
+
+function entrarSinc(cod = '') {
+  if (!Sinc.ligavel()) return avisar('Este navegador não permite sincronizar.');
+  form({ t: 'Entrar com código', ok: 'Sincronizar', v: { cod }, campos: [...(db.exemplo || semDados() ? [] : [{ t: 'texto', l: 'Os dados daqui serão juntados aos do outro aparelho.' }]), { n: 'cod', l: 'Código', req: 1 }],
+    async salvar(r) {
+      avisar('Buscando os dados…');
+      try { if (await Sinc.entrar(r.cod)) avisar('Aparelhos sincronizados'); else { entrarSinc(r.cod); avisar('Código não encontrado. Confira as letras.'); } }
+      catch { entrarSinc(r.cod); avisar('Não consegui buscar agora. Confira a internet.'); }
+    } });
+}
 
 let tA;
 function avisar(msg, desfaz) {
@@ -443,11 +466,18 @@ function desenhar(fica) {
   if (fica) { scrollTo(0, y); if (foco) { const e = $$('[data-ac]', tela).find((b) => Object.keys(foco).every((k) => b.dataset[k] === foco[k])); e?.focus({ preventScroll: true }); } }
   else scrollTo(0, 0);
 }
-addEventListener('hashchange', () => { if (folha.open) folha.close(); desenhar(); tela.focus({ preventScroll: true }); });
+/* link de sincronização: o código sai do endereço assim que é lido */
+function linkSinc() { const [t, c] = location.hash.slice(1).split('/'); if (t !== 'sincronizar') return false; history.replaceState(null, '', location.pathname + location.search + '#hoje'); desenhar(); if (c) entrarSinc(c); return true; }
+addEventListener('hashchange', () => { if (folha.open) folha.close(); if (linkSinc()) return; desenhar(); tela.focus({ preventScroll: true }); });
 addEventListener('bichos3d', () => { if (rota()[0] === 'hoje') montaCena(); else desenhar(true); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !folha.open && !tela.contains(document.activeElement)) desenhar(true); });
 
 $('.marca').innerHTML = letras('Marise'); $('.topo-fim .redondo').innerHTML = ic('ajuste');
-botaoTema(); desenhar();
+botaoTema(); if (!linkSinc()) desenhar();
+Sinc.iniciar({
+  limpar, ler: () => db, perdeu: () => perdeu,
+  ocupado: () => folha.open || (document.activeElement?.matches('#tela input') && !!document.activeElement.value),
+  trocar(d) { const antes = db; db = d; if (!gravar(true)) { db = antes; return false; } $('#aviso').classList.remove('on'); desenhar(true); return true; }
+});
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

@@ -226,7 +226,8 @@ details.op summary{cursor:pointer;font-weight:600;color:var(--clinica);min-heigh
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:860px){
   .lado{grid-template-columns:minmax(0,1fr)}.lado .retrato img{width:auto;max-width:100%;min-height:0;position:absolute;inset:0;margin:auto;height:100%}
-  .ceu>svg:last-child{display:none}
+  .ceu>svg:nth-child(2),.ceu>svg:last-child{display:none}
   .cabeca{gap:10px}.cabeca .mes{order:3;flex-basis:100%;margin-left:-10px}.cabeca .mes .gordo{min-width:0;padding:0 6px}
   .cabeca .bt{padding:0 16px}.barra [role=group]{margin-left:0!important}
 }
+.codigo{padding:14px;border-radius:var(--r-m);background:var(--superficie-2);font-weight:700;font-size:1.13rem;text-align:center;letter-spacing:.03em;overflow-wrap:anywhere;user-select:all}

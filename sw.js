@@ -1,15 +1,17 @@
-/* Service worker da site da Marise (PWA).
+/* Service worker do site da Marise (PWA).
  * - Página (index.html): rede primeiro (pega a versão nova); sem rede ou com rede lenta (mais de 4 s),
  *   usa a cópia salva, e a da rede continua baixando e atualiza a cópia para a próxima vez.
  * - Arquivos do próprio site (ícones, manifesto) e fontes do Google e three.js: usa a cópia salva e atualiza em segundo plano.
  * Os dados da Marise ficam no navegador (localStorage), não aqui.
  * Ao mudar a lista de arquivos, troque VERSAO.
  */
-const VERSAO = 'marise-v1';
+const VERSAO = 'marise-v2';
 const ARQUIVOS = [
   './',
   './estilo.css',
   './app.js',
+  './config.js',
+  './sinc.js',
   './bichos3d.js',
   './manifest.json',
   './icons/icon-192.png',
