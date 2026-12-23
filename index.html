@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marise</title>
+<meta name="description" content="Pacientes, vacinas, retornos, finanças e compromissos da Marise.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5E0D1C">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&family=Caprasimo&display=swap">
+<link rel="stylesheet" href="estilo.css">
+<script>try{var t=localStorage.getItem('marise:tema');if(t)document.documentElement.dataset.tema=t}catch(e){}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<a class="pular" href="#tela">Ir para o conteúdo</a>
+<header class="topo">
+  <a class="marca" href="#hoje" aria-label="Marise, início"></a>
+  <nav class="menu" aria-label="Principal"></nav>
+  <div class="topo-fim">
+    <button class="tema" type="button" data-ac="tema"></button>
+    <button class="redondo" type="button" data-ac="ajustes" aria-label="Ajustes" title="Ajustes"></button>
+  </div>
+</header>
+<main id="tela" tabindex="-1"></main>
+<dialog id="folha"></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+<div id="dica" aria-hidden="true"></div>
+<script src="app.js"></script>
+<script type="module" src="bichos3d.js"></script>
+</body>
+</html>
