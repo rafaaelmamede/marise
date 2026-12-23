@@ -53,10 +53,10 @@ const CORACAO = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21C5 1
 const letras = (t) => `<span class="oculto">${esc(t)}</span><span aria-hidden="true">${esc(t).split(' ').map((p) => (/i/.test(p) && !p.includes('&') ? `<span style="white-space:nowrap">${p.replace(/i/g, `<span class="pi">ı${CORACAO}</span>`)}</span>` : p)).join(' ')}</span>`;
 
 /* ---------- dados ---------- */
-const VAZIO = { pacientes: [], consultas: [], vacinas: [], compromissos: [], tarefas: [], habitos: [], notas: [], lancs: [], fixas: [], exemplo: false };
+const VAZIO = { pacientes: [], consultas: [], vacinas: [], compromissos: [], tarefas: [], habitos: [], notas: [], lancs: [], fixas: [], perfil: {}, exemplo: false };
 let perdeu = false; // os dados sumiram ou não puderam ser lidos
 let db = carregar();
-function limpar(o) { const r = structuredClone(VAZIO); for (const k in VAZIO) if (Array.isArray(VAZIO[k])) { if (Array.isArray(o?.[k])) r[k] = o[k].filter((x) => x && typeof x === 'object'); } else r[k] = !!o?.[k]; return r; }
+function limpar(o) { const r = structuredClone(VAZIO); for (const k in VAZIO) if (Array.isArray(VAZIO[k])) { if (Array.isArray(o?.[k])) r[k] = o[k].filter((x) => x && typeof x === 'object'); } else if (k === 'perfil') { if (o?.perfil && typeof o.perfil === 'object' && !Array.isArray(o.perfil)) r.perfil = o.perfil; } else r[k] = !!o?.[k]; return r; }
 function carregar() { try { const t = localStorage.getItem(CHAVE), o = JSON.parse(t); perdeu = !o; return limpar(o); } catch { perdeu = true; return structuredClone(VAZIO); } }
 function gravar(daSinc) { try { localStorage.setItem(CHAVE, JSON.stringify(db)); perdeu = false; if (!daSinc) Sinc.mudou(); return true; } catch { avisar('Sem espaço para salvar. Baixe uma cópia em Ajustes.'); return false; } }
 function mudar(fn, msg, magia) {
@@ -80,6 +80,20 @@ const CAT = { e: ['Atendimentos', 'Salário', 'Plantão', 'Outros'], s: ['Materi
 let F = {}; // retratos já feitos
 function foto(e, c) { const k = e + c; if (!F[k] && window.Bichos3D) { try { F[k] = window.Bichos3D.foto(e, c); } catch { F[k] = ''; } } return F[k] || ''; }
 const retrato = (p) => { const f = foto(p.especie, p.cor); return `<span class="retrato">${f ? `<img src="${f}" alt="">` : `<span class="letra">${esc(p.nome[0] || '')}</span>`}</span>`; };
+
+/* ---------- perfil ---------- */
+const AREAS = ['Clínica geral', 'Cirurgia', 'Felinos', 'Silvestres', 'Equinos', 'Grandes animais', 'Dermatologia', 'Cardiologia', 'Oncologia', 'Odontologia', 'Anestesiologia', 'Comportamento', 'Nutrição animal', 'Saúde pública'];
+const fotoPerfil = () => (/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(db.perfil.foto || '') ? db.perfil.foto : '');
+const retratoPerfil = () => { const f = fotoPerfil(), c = f || foto('coruja', '#f4ebe0'); return c ? `<img class="${f ? '' : 'mascote'}" src="${c}" alt="">` : ic('coruja'); };
+/* só aceita links conhecidos e monta o endereço do tocador a partir do código da música */
+function tocador(l) {
+  let u; try { u = new URL(/^https?:/i.test(l) ? l : 'https://' + l); } catch { return null; }
+  const h = u.hostname.replace(/^(www|m|music)\./, ''); let m;
+  if (h === 'open.spotify.com' && (m = u.pathname.match(/^\/(?:intl-[\w-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/))) return { onde: 'Spotify', src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`, alt: m[1] === 'track' ? 152 : 352 };
+  if (h === 'youtu.be' || h === 'youtube.com') { const id = h === 'youtu.be' ? u.pathname.slice(1) : u.searchParams.get('v') || u.pathname.match(/^\/shorts\/([\w-]+)/)?.[1]; if (/^[\w-]{11}$/.test(id || '')) return { onde: 'YouTube', src: `https://www.youtube-nocookie.com/embed/${id}`, alt: 0 }; }
+  if (h === 'deezer.com' && (m = u.pathname.match(/^\/(?:[a-z]{2}\/)?(track|album|playlist)\/(\d+)/))) return { onde: 'Deezer', src: `https://widget.deezer.com/widget/auto/${m[1]}/${m[2]}`, alt: m[1] === 'track' ? 150 : 300 };
+  return null;
+}
 
 /* ---------- itens da agenda ---------- */
 function itens(d) {
@@ -220,6 +234,13 @@ const T = {
       <section class="secao"><div class="bloco-t"><h2>${letras('Anotações')}</h2>${bt('novo-nota', ic('mais') + 'Anotação', 'm')}</div>${db.notas.length ? `<div class="notas">${[...db.notas].reverse().map((n) => `<button type="button" class="nota" data-ac="editar" data-k="nota" data-id="${n.id}">${esc(n.texto)}</button>`).join('')}</div>` : vazio('Nenhuma anotação.')}</section></div></div></div>`;
   }
 };
+T.perfil = () => {
+  const p = db.perfil, tem = p.bio || p.areas?.length || p.musica || p.foto, m = p.musica && tocador(p.musica);
+  return `<section class="palco faixa"><div class="faixa-in"><span class="foto">${retratoPerfil()}</span><div><h1>${letras(p.nome || 'Marise')}</h1><p>${esc(p.titulo || 'Médica veterinária')}</p>${bt('perfil', tem ? ic('lapis') + 'Editar perfil' : 'Montar perfil', tem ? 'm fio' : 'p')}</div></div></section>
+    ${tem ? `<div class="pagina"><div class="duas"><div>${p.bio ? `<section class="secao"><div class="bloco-t"><h2>${letras('Sobre mim')}</h2></div><p class="bio">${esc(p.bio)}</p></section>` : ''}
+    ${p.areas?.length ? `<section class="secao"><div class="bloco-t"><h2>${letras('Áreas que gosto')}</h2></div><ul class="areas">${p.areas.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></section>` : ''}</div>
+    <div>${m ? `<section class="secao"><div class="bloco-t"><h2>${letras('Minha música')}</h2></div><iframe class="tocador" src="${m.src}" title="Tocador do ${m.onde}" ${m.alt ? `style="height:${m.alt}px"` : 'style="aspect-ratio:16/9"'} loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></section>` : ''}</div></div></div>` : ''}`;
+};
 const mesNav = (k, m) => `<div class="mes"><button type="button" class="redondo" data-ac="mes" data-k="${k}" data-n="-1" aria-label="Mês anterior">${ic('esq')}</button><span class="gordo" aria-live="polite">${nomeMes(m)}</span><button type="button" class="redondo" data-ac="mes" data-k="${k}" data-n="1" aria-label="Próximo mês">${ic('dir')}</button></div>`;
 const linhaVac = (v) => { const n = v.aplicada ? 0 : faltam(v.data); return `<li><span class="hora num">${curta(v.aplicada || v.data)}</span><div><button type="button" class="quem" data-ac="editar" data-k="vacina" data-id="${v.id}">${esc(v.nome)}</button><p class="sub ${n < 0 ? 'atraso' : ''}">${v.aplicada ? esc(v.lote ? 'Lote ' + v.lote : '') : n < 0 ? 'atrasou ' + quando(v.data) : n < 8 ? quando(v.data) : ''}</p></div>${v.aplicada ? '<span class="tipo feito">Aplicada</span>' : bt('aplicar', 'Aplicar', 'm', `data-id="${v.id}"`)}</li>`; };
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -258,6 +279,8 @@ function campo(c, v) {
   if (c.t === 'especie') return `<fieldset class="campo" style="border:0;padding:0;margin:0"><legend class="oculto">Espécie</legend><div class="especies">${ESPECIES.map(([k, t]) => { const f = foto(k, window.Bichos3D?.PADRAO[k]); return `<label><input type="radio" name="especie" value="${k}" ${val === k ? 'checked' : ''}>${f ? `<img src="${f}" alt="">` : ''}${t}</label>`; }).join('')}</div></fieldset>`;
   if (c.t === 'cor') return `<fieldset class="campo" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:.94rem;margin-bottom:8px">Cor</legend><div class="cores">${CORES.map((k, i) => `<label style="--c:${k}"><input type="radio" name="cor" value="${k}" ${val === k ? 'checked' : ''} aria-label="Cor ${i + 1}"></label>`).join('')}</div></fieldset>`;
   if (c.t === 'texto') return `<p>${c.l}</p>`;
+  if (c.t === 'foto') return `<div class="escolhe-foto"><span class="foto">${retratoPerfil()}</span><button type="button" class="bt m" data-foto>Escolher foto</button><button type="button" class="bt m perigo" data-tira ${val ? '' : 'hidden'}>Tirar</button><input type="hidden" name="${c.n}" value="${esc(val)}"><input type="file" accept="image/*" hidden></div>`;
+  if (c.t === 'fichas') return `<fieldset class="campo" style="border:0;padding:0;margin:0"><legend style="font-weight:600;font-size:.94rem;margin-bottom:8px">${c.l}</legend><div class="areas">${[...new Set([...c.op, ...(val || [])])].map((o) => `<label><input type="checkbox" name="${c.n}" value="${esc(o)}" ${val?.includes?.(o) ? 'checked' : ''}>${esc(o)}</label>`).join('')}</div></fieldset>`;
   let i;
   if (c.t === 'select') i = `<select id="${id}" name="${c.n}" ${req}>${c.op.map((o) => { const [k, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(k)}" ${String(val) === String(k) ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select>`;
   else if (c.t === 'area') i = `<textarea id="${id}" name="${c.n}" ${req} maxlength="4000">${esc(val)}</textarea>`;
@@ -272,8 +295,9 @@ function form({ t, campos, op, v = {}, ok = 'Salvar', salvar, apagar }) {
   const primeiro = $('input:not([type=radio],[type=checkbox]),select,textarea', f); if (primeiro && matchMedia('(pointer:fine)').matches) primeiro.focus();
   f.addEventListener('submit', (e) => {
     e.preventDefault(); const r = {};
-    for (const c of tds) { const el = f.elements[c.n]; r[c.n] = c.t === 'cheque' ? el.checked : c.t === 'valor' ? lerValor(el.value) : String(el.value ?? '').trim(); }
+    for (const c of tds) { const el = f.elements[c.n]; r[c.n] = c.t === 'fichas' ? $$(`[name=${c.n}]:checked`, f).map((x) => x.value) : c.t === 'cheque' ? el.checked : c.t === 'valor' ? lerValor(el.value) : String(el.value ?? '').trim(); }
     for (const c of tds) if (c.req && !r[c.n]) { const el = f.elements[c.n]; el.setCustomValidity?.(c.t === 'valor' ? 'Digite um valor maior que zero.' : 'Preencha este campo.'); el.reportValidity?.(); el.addEventListener('input', () => el.setCustomValidity(''), { once: true }); return; }
+    for (const c of tds) { const erro = r[c.n] && c.vale?.(r[c.n]); if (erro) { const el = f.elements[c.n]; el.setCustomValidity(erro); el.reportValidity(); el.addEventListener('input', () => el.setCustomValidity(''), { once: true }); return; } }
     folha.close(); salvar(r);
   });
   $('[data-apagar]', f)?.addEventListener('click', () => { folha.close(); apagar(); });
@@ -332,10 +356,29 @@ const E = {
       salvar: (r) => mudar(() => { r.dia = Math.min(31, Math.max(1, Math.round(+r.dia) || 1)); const f = guarda('fixas', o, r); f.desde ||= hoje().slice(0, 7); }, 'Conta salva'), apagar: o && (() => tira('fixas', o.id, 'Conta apagada')) });
   }
 };
+function editarPerfil() {
+  form({ t: 'Seu perfil', v: { nome: 'Marise', titulo: 'Médica veterinária', ...db.perfil },
+    campos: [{ n: 'foto', t: 'foto' }, { t: 'par', c: [{ n: 'nome', l: 'Nome', req: 1 }, { n: 'titulo', l: 'Profissão' }] }, { n: 'bio', l: 'Biografia', t: 'area' }, { n: 'areas', l: 'Áreas que gosto', t: 'fichas', op: AREAS }, { n: 'outra', l: 'Outra área' },
+      { n: 'musica', l: 'Música (link do Spotify, YouTube ou Deezer)', at: 'inputmode="url"', vale: (x) => (tocador(x) ? '' : 'Cole o link completo da música, copiado do Spotify, YouTube ou Deezer.') }],
+    salvar(r) { const { outra, ...p } = r; p.areas = [...new Set([...p.areas, ...outra.split(',').map((x) => x.trim()).filter(Boolean)])]; mudar(() => { db.perfil = p; }, 'Perfil salvo'); } });
+  const f = $('form', folha), arq = $('[type=file]', f), tira = $('[data-tira]', f), quadro = $('.escolhe-foto .foto', f);
+  $('[data-foto]', f).onclick = () => arq.click();
+  arq.onchange = async () => {
+    if (!arq.files[0]) return;
+    try { // corta em quadrado e reduz, para caber no aparelho e sincronizar rápido
+      const b = await createImageBitmap(arq.files[0]), l = Math.min(b.width, b.height), c = document.createElement('canvas'); c.width = c.height = 400;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 400, 400); x.drawImage(b, (b.width - l) / 2, (b.height - l) / 2, l, l, 0, 0, 400, 400);
+      f.elements.foto.value = c.toDataURL('image/jpeg', 0.84); quadro.innerHTML = `<img src="${f.elements.foto.value}" alt="">`; tira.hidden = false;
+    } catch { avisar('Não consegui abrir esta imagem. Tente uma foto em JPG ou PNG.'); }
+    arq.value = '';
+  };
+  tira.onclick = () => { f.elements.foto.value = ''; quadro.innerHTML = `<img class="mascote" src="${foto('coruja', '#f4ebe0')}" alt="">`; tira.hidden = true; };
+}
 const LISTA = { paciente: 'pacientes', consulta: 'consultas', vacina: 'vacinas', compromisso: 'compromissos', tarefa: 'tarefas', habito: 'habitos', nota: 'notas', lanc: 'lancs', fixa: 'fixas' };
 
 /* ---------- ações ---------- */
 const A = {
+  perfil: () => editarPerfil(),
   fechar: () => folha.close(),
   tema() { const n = temaAtual() === 'escuro' ? 'claro' : 'escuro'; document.documentElement.dataset.tema = n; try { localStorage.setItem('marise:tema', n); } catch {} botaoTema(); },
   novo() { abrir(`<div class="form">${tituloJ('Anotar')}<div class="menu-novo">${[['novo-paciente', 'pata', 'Paciente'], ['novo-vacina', 'seringa', 'Vacina'], ['novo-compromisso', 'agenda', 'Compromisso'], ['novo-tarefa', 'check', 'Tarefa'], ['novo-gasto', 'moeda', 'Gastei'], ['novo-recebi', 'moeda', 'Recebi'], ['novo-nota', 'nota', 'Anotação']].map(([a, i, t]) => `<button type="button" data-ac="${a}">${ic(i)}${t}</button>`).join('')}</div></div>`); },
@@ -369,7 +412,7 @@ const A = {
   mes(b) { est[b.dataset.k] = maisMeses(est[b.dataset.k] + '-01', +b.dataset.n).slice(0, 7); desenhar(true); },
   'voltar-hoje'() { est.dia = hoje(); est.mes = hoje().slice(0, 7); desenhar(true); },
   area(b) { est.area = b.dataset.v; desenhar(true); },
-  exemplos() { mudar(() => { db = exemplos(); }); avisar('Dados fictícios. Apague em Ajustes.'); },
+  exemplos() { mudar(() => { const p = db.perfil; db = exemplos(); db.perfil = p; }); avisar('Dados fictícios. Apague em Ajustes.'); },
   ajustes() {
     abrir(`<div class="form">${tituloJ('Ajustes')}<p>${Sinc.ativo() ? esc(Sinc.situacao()) : 'Os dados ficam só neste navegador. Baixe uma cópia de vez em quando.'}</p><div class="menu-novo">${Sinc.ligavel() ? `<button type="button" data-ac="sinc">${ic('vaivem')}Sincronizar aparelhos</button>` : ''}<button type="button" data-ac="baixar">${ic('nota')}Baixar cópia</button><button type="button" data-ac="restaurar">${ic('ajuste')}Restaurar cópia</button><button type="button" data-ac="zerar">${ic('fecha')}${db.exemplo ? 'Apagar exemplos e começar' : 'Apagar todos os dados'}</button></div><input type="file" id="arq" accept="application/json,.json" hidden></div>`);
     $('#arq').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.pacientes)) throw 0; folha.close(); mudar(() => { db = limpar(o); }, 'Cópia restaurada'); } catch { avisar('Este arquivo não é uma cópia do site.'); } });
@@ -386,8 +429,8 @@ const A = {
   baixar() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' })); a.download = `marise-${hoje()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
   restaurar: () => $('#arq').click(),
   zerar() {
-    if (db.exemplo) { folha.close(); location.hash = '#hoje'; mudar(() => { db = structuredClone(VAZIO); }, 'Exemplos apagados'); return; }
-    abrir(`<div class="form">${tituloJ('Apagar tudo?')}<p>Pacientes, agenda, finanças e anotações saem deste navegador. ${Sinc.ativo() ? 'A sincronização é desligada aqui, e os outros aparelhos continuam com os dados.' : 'Sem uma cópia baixada, não dá para recuperar.'}</p><div class="form-f">${bt('baixar', 'Baixar cópia')}${bt('zerar-ja', 'Apagar tudo', 'p')}</div></div>`);
+    if (db.exemplo) { folha.close(); location.hash = '#hoje'; mudar(() => { const p = db.perfil; db = structuredClone(VAZIO); db.perfil = p; }, 'Exemplos apagados'); return; }
+    abrir(`<div class="form">${tituloJ('Apagar tudo?')}<p>Pacientes, agenda, finanças, anotações e perfil saem deste navegador. ${Sinc.ativo() ? 'A sincronização é desligada aqui, e os outros aparelhos continuam com os dados.' : 'Sem uma cópia baixada, não dá para recuperar.'}</p><div class="form-f">${bt('baixar', 'Baixar cópia')}${bt('zerar-ja', 'Apagar tudo', 'p')}</div></div>`);
   },
   'zerar-ja'() { Sinc.sair(); folha.close(); location.hash = '#hoje'; mudar(() => { db = structuredClone(VAZIO); }, 'Dados apagados'); }
 };
@@ -451,18 +494,22 @@ function exemplos() {
 const rota = () => { const [t, a] = location.hash.slice(1).split('/'); return [T[t] ? t : 'hoje', a]; };
 const temaAtual = () => document.documentElement.dataset.tema || 'claro';
 function botaoTema() { const e = temaAtual() === 'escuro', b = $('.tema'); b.innerHTML = ic(e ? 'sol' : 'lua') + (e ? 'Lumos' : 'Nox'); b.setAttribute('aria-label', e ? 'Lumos: usar tema claro' : 'Nox: usar tema escuro'); b.title = e ? 'Tema claro' : 'Tema escuro'; }
-let cena = false;
+let cena = false, ultimo = '';
 function montaCena() { const c = $('#palco3d'); if (c && window.Bichos3D && !cena) { try { window.Bichos3D.palco(c); cena = true; } catch { c.remove(); } } }
 function desenhar(fica) {
-  const [t, a] = rota(), y = scrollY, velho = fica && t === 'hoje' ? $('#palco3d') : null;
+  const [t, a] = rota(), html = T[t](a);
+  $('.eu').innerHTML = retratoPerfil(); if (t === 'perfil') $('.eu').setAttribute('aria-current', 'page'); else $('.eu').removeAttribute('aria-current');
+  if (fica && html === ultimo && tela.firstChild) { montaCena(); return; } // nada mudou: não interrompe a música nem a cena
+  ultimo = html;
+  const y = scrollY, velho = fica && t === 'hoje' ? $('#palco3d') : null;
   const foco = fica && document.activeElement?.dataset?.ac ? { ...document.activeElement.dataset } : null;
   if (!velho) { window.Bichos3D?.parar(); cena = false; }
-  tela.innerHTML = T[t](a);
+  tela.innerHTML = html;
   // a cena 3D continua a mesma quando só os dados mudam
   if (velho) $('#palco3d')?.replaceWith(velho);
   montaCena();
   $('.menu').innerHTML = MENU.map(([k, n, i]) => `<a href="#${k}" ${k === t || (k === 'pacientes' && t === 'paciente') ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`).join('');
-  document.title = t === 'hoje' ? 'Marise' : `${t === 'paciente' ? pac(a)?.nome || 'Paciente' : MENU.find((m) => m[0] === t)[1]} | Marise`;
+  document.title = t === 'hoje' ? 'Marise' : `${t === 'paciente' ? pac(a)?.nome || 'Paciente' : t === 'perfil' ? 'Perfil' : MENU.find((m) => m[0] === t)[1]} | Marise`;
   if (fica) { scrollTo(0, y); if (foco) { const e = $$('[data-ac]', tela).find((b) => Object.keys(foco).every((k) => b.dataset[k] === foco[k])); e?.focus({ preventScroll: true }); } }
   else scrollTo(0, 0);
 }

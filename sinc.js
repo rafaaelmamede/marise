@@ -70,6 +70,8 @@ const Sinc = (() => {
   }
   function juntaTudo(b, l, r) {
     const d = copia(junta(b, l, r));
+    // perfil vazio quer dizer "nunca preenchido" (ou versão antiga do site), e não "apagado"
+    const cheio = [l.perfil, r.perfil].filter((p) => p && Object.keys(p).length); if (cheio.length === 1) d.perfil = copia(cheio[0]);
     // a mesma conta fixa paga nos dois aparelhos vira um pagamento só
     const v = new Set(); d.lancs = d.lancs.filter((x) => { if (!x.fixa) return true; const k = x.fixa + x.mes; return v.has(k) ? false : v.add(k); });
     // paciente apagado aqui, mas com atendimento novo lá (ou o contrário): a ficha volta
@@ -130,7 +132,7 @@ const Sinc = (() => {
       const cod = limpa(txt); if (!certo(cod)) return false;
       const c = await deriva(cod), r = await rpc('marise_ler', { p_id: c.id, p_versao: 0 }); if (!r) return false;
       await abre(c, r.dados);
-      if (app.ler().exemplo) app.trocar(app.limpar({}));
+      if (app.ler().exemplo) app.trocar(app.limpar({ perfil: app.ler().perfil }));
       chaves = c; est = { codigo: cod, versao: 0, base: app.limpar({}), em: 0 }; situacao = ''; lembrar(); await roda();
       return true;
     },

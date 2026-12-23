@@ -5,7 +5,7 @@
  * Os dados da Marise ficam no navegador (localStorage), não aqui.
  * Ao mudar a lista de arquivos, troque VERSAO.
  */
-const VERSAO = 'marise-v2';
+const VERSAO = 'marise-v3';
 const ARQUIVOS = [
   './',
   './estilo.css',
